@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>📄 Test </title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; max-width: 950px; margin: 30px auto; padding: 20px; background: #6ccb32; }
+        h1 { color: #1a237e; }
+        .upload-area { border: 3px dashed #1a237e; padding: 30px; text-align: center; background: rgb(76, 173, 87); border-radius: 15px; margin-bottom: 20px; }
+        .upload-area input[type="file"] { display: block; margin: 15px auto; padding: 10px; }
+        button { background: #1a237e; color: rgb(194, 218, 207); border: none; padding: 12px 25px; border-radius: 8px; font-size: 1.1em; cursor: pointer; transition: 0.3s; }
+        button:hover { background: #0d1442; transform: scale(1.02); }
+        button.danger { background: #b71c1c; }
+        button.danger:hover { background: #7f0000; }
+        #loader { display: none; text-align: center; font-size: 1.2em; color: #1a237e; margin: 15px 0; }
+        #test-container { display: none; background: rgb(116, 193, 173); padding: 25px; border-radius: 15px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        .pregunta-texto { font-size: 1.2em; font-weight: 600; margin-bottom: 15px; color: #0d1442; }
+        .opciones { list-style: none; padding: 0; }
+        .opciones li { background: #96bfe8; margin: 8px 0; padding: 12px 15px; border-radius: 8px; transition: 0.2s; border-left: 4px solid transparent; }
+        .opciones li:hover { background: #a3b6d2; }
+        .opciones label { display: block; cursor: pointer; font-size: 1em; }
+        .opciones input[type="radio"] { margin-right: 12px; transform: scale(1.1); }
+        .feedback { margin-top: 20px; padding: 15px; border-radius: 8px; font-size: 1.1em; background: #f1f3f5; }
+        .correcto { color: #2e7d32; font-weight: bold; background: #d6e8d7; padding: 5px 10px; border-radius: 5px; }
+        .incorrecto { color: #c62828; font-weight: bold; background: #dcd4d5; padding: 5px 10px; border-radius: 5px; }
+        .navegacion { display: flex; justify-content: space-between; align-items: center; margin-top: 25px; padding-top: 15px; border-top: 2px solid #e0e0e0; }
+        .navegacion button { padding: 8px 20px; font-size: 1em; background: #0d47a1; }
+        .navegacion button:hover { background: #002171; }
+        #indice { font-weight: bold; font-size: 1.1em; }
+        .estadisticas { margin-top: 10px; font-size: 0.95em; color: #555; display: flex; justify-content: space-between; flex-wrap: wrap; }
+        .footer-msg { margin-top: 20px; font-size: 0.9em; color: #777; text-align: center; }
+        .alert { background: #e3f2fd; padding: 12px; border-radius: 8px; border-left: 5px solid #1a237e; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; }
+        .oculto { display: none !important; }
+        .error-msg { background: #ffcdd2; color: #b71c1c; padding: 15px; border-radius: 8px; margin: 10px 0; }
+        .manual-btn { background: #ff8f00; color: white; border: none; padding: 15px 30px; border-radius: 10px; font-size: 1.3em; cursor: pointer; transition: 0.3s; }
+        .manual-btn:hover { background: #e65100; transform: scale(1.05); }
+    </style>
+</head>
+<body>
+
+<h1>📄 BANCO DE PREGUNTAS </h1>
+<p style="color: #555;">
+    test PDF <strong>ETT</strong>.<br>
+    preguntas, <strong>respuestas</strong> (FQN).
+</p>
+
+<!-- Área de carga -->
+<div id="upload-area" class="upload-area">
+    <p><strong>📎 Carga manual (si no se pudo automático):</strong></p>
+    <input type="file" id="pdf-input" accept=".pdf" style="display: inline-block; margin: 10px auto;">
+    <br>
+    <button class="manual-btn" onclick="document.getElementById('pdf-input').click()">🖱️ Seleccionar PDF</button>
+    <div id="loader">⏳ Procesando PDF, por favor espera...</div>
+    <div id="error-automatico" class="error-msg oculto">
+        ⚠️ No se pudo cargar el PDF automáticamente.<br>
+        <strong>Haz clic en "Seleccionar PDF" y elige tu archivo.</strong> (Solo una vez, se guardará para siempre).
+    </div>
+</div>
+
+<!-- Contenedor del test -->
+<div id="test-container">
+    <div id="alert-cache" class="alert oculto">
+        <span>💾 <strong>Test cargado </strong> (no necesitas volver a cargar el PDF).</span>
+        <button class="danger" onclick="borrarCacheYResetear()" style="padding:6px 15px; font-size:0.9rem;">🗑️ Olvidar datos</button>
+    </div>
+    <h2>🧠 Test de opción múltiple</h2>
+    <div id="pregunta-actual"></div>
+    <div class="navegacion">
+        <button onclick="anterior()">◀ Anterior</button>
+        <span id="indice">1 / 1</span>
+        <button onclick="siguiente()">Siguiente ▶</button>
+    </div>
+    <div class="estadisticas">
+        <span id="total-preg"></span> preguntas extraídas.
+        <span id="contador-aciertos" style="margin-left: 15px;">✅ Aciertos: 0</span>
+        <span id="contador-errores" style="margin-left: 15px;">❌ Fallos: 0</span>
+    </div>
+    <div class="footer-msg">💡 ETT FQN.</div>
+    <div style="text-align:center; margin-top:15px;">
+        <button class="danger" onclick="borrarCacheYResetear()" style="padding:8px 20px; font-size:0.9rem;">🗑️ Borrar datos guardados y empezar de nuevo</button>
+    </div>
+</div>
+
+<script>
+    // 🔥 CONFIGURACIÓN: Cambia aquí el nombre de tu PDF
+    const PDF_URL = 'preguntas.pdf';   // Pon el nombre exacto de tu archivo PDF
+
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+
+    let datos = [], indiceActual = 0, totalAcertadas = 0, totalErroneas = 0;
+    const STORAGE_KEY = 'testPreguntasPersistente';
+
+    const uploadArea = document.getElementById('upload-area');
+    const fileInput = document.getElementById('pdf-input');
+    const loader = document.getElementById('loader');
+    const testContainer = document.getElementById('test-container');
+    const preguntaDiv = document.getElementById('pregunta-actual');
+    const indiceSpan = document.getElementById('indice');
+    const totalPregSpan = document.getElementById('total-preg');
+    const aciertosSpan = document.getElementById('contador-aciertos');
+    const erroresSpan = document.getElementById('contador-errores');
+    const alertCache = document.getElementById('alert-cache');
+    const errorAutomatico = document.getElementById('error-automatico');
+
+    function guardarEnCache(arr) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(arr)); } catch(e) {}
+    }
+    function cargarDesdeCache() {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return false;
+        try { const parsed = JSON.parse(raw); if (Array.isArray(parsed) && parsed.length) { datos = parsed; return true; } } catch(e) {}
+        return false;
+    }
+    function borrarCacheYResetear() {
+        localStorage.removeItem(STORAGE_KEY);
+        datos = []; indiceActual = 0; totalAcertadas = 0; totalErroneas = 0;
+        testContainer.style.display = 'none';
+        uploadArea.style.display = 'block';
+        alertCache.classList.add('oculto');
+        fileInput.value = '';
+        uploadArea.style.borderColor = '#1a237e';
+        errorAutomatico.classList.add('oculto');
+    }
+    function iniciarTest() {
+        if (!datos.length) return;
+        totalAcertadas = 0; totalErroneas = 0; indiceActual = 0;
+        testContainer.style.display = 'block';
+        totalPregSpan.textContent = datos.length;
+        actualizarContadores();
+        mostrarPregunta();
+        uploadArea.style.display = 'none';
+    }
+    function mostrarPregunta() {
+        if (!datos.length) return;
+        const p = datos[indiceActual];
+        let html = `<div class="pregunta-texto">${indiceActual+1}. ${p.p}</div><ul class="opciones">`;
+        p.o.forEach((op, idx) => {
+            html += `<li><label><input type="radio" name="opcion" value="${idx}" onchange="seleccionar(${idx})"> ${op}</label></li>`;
+        });
+        html += `</ul><div id="feedback" class="feedback"></div>`;
+        preguntaDiv.innerHTML = html;
+        indiceSpan.textContent = `${indiceActual+1} / ${datos.length}`;
+        document.querySelectorAll('input[name="opcion"]').forEach(el => el.disabled = false);
+    }
+    function seleccionar(idx) {
+        const p = datos[indiceActual];
+        const fb = document.getElementById('feedback');
+        document.querySelectorAll('input[name="opcion"]').forEach(el => el.disabled = true);
+        if (idx === p.c) {
+            fb.innerHTML = `<span class="correcto">✅ ¡Correcto!</span>`;
+            totalAcertadas++;
+        } else {
+            fb.innerHTML = `<span class="incorrecto">❌ Incorrecto. La respuesta correcta es: <strong>${p.o[p.c]}</strong></span>`;
+            totalErroneas++;
+        }
+        actualizarContadores();
+    }
+    function actualizarContadores() {
+        aciertosSpan.textContent = `✅ Aciertos: ${totalAcertadas}`;
+        erroresSpan.textContent = `❌ Fallos: ${totalErroneas}`;
+    }
+    function siguiente() { if (indiceActual < datos.length-1) { indiceActual++; mostrarPregunta(); } else alert('🎉 Última pregunta'); }
+    function anterior() { if (indiceActual > 0) { indiceActual--; mostrarPregunta(); } }
+
+    async function procesarArrayBuffer(arrayBuffer) {
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        let fullText = '';
+        for (let i = 2; i <= pdf.numPages; i++) {
+            const page = await pdf.getPage(i);
+            const textContent = await page.getTextContent();
+            fullText += textContent.items.map(item => item.str).join(' ') + ' ';
+        }
+        if (!fullText.trim()) throw new Error('No se encontró texto en páginas 2+');
+        const regex = /¿([^?]+)\?\s*R:\s*([^\.]+\.?)/gs;
+        const matches = [...fullText.matchAll(regex)];
+        if (!matches.length) throw new Error('No se encontraron preguntas en formato "¿...? R: ..."');
+        const base = matches.map(m => ({ pregunta: m[1].trim(), respuesta: m[2].trim() }));
+        const pool = base.map(p => p.respuesta);
+        const nuevas = base.map(p => {
+            let distractores = pool.filter(r => r !== p.respuesta).sort(() => Math.random()-0.5).slice(0,3);
+            while (distractores.length < 3) distractores.push('(Sin distractores)');
+            let opciones = [p.respuesta, ...distractores].sort(() => Math.random()-0.5);
+            return { p: p.pregunta, o: opciones, c: opciones.indexOf(p.respuesta) };
+        });
+        guardarEnCache(nuevas);
+        datos = nuevas;
+    }
+
+    async function cargarPDFAutomatico() {
+        try {
+            loader.style.display = 'block';
+            const response = await fetch(PDF_URL);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const buffer = await response.arrayBuffer();
+            await procesarArrayBuffer(buffer);
+            loader.style.display = 'none';
+            uploadArea.style.display = 'none';
+            alertCache.classList.remove('oculto');
+            iniciarTest();
+        } catch (error) {
+            console.warn('Carga automática fallida:', error);
+            loader.style.display = 'none';
+            errorAutomatico.classList.remove('oculto');
+            uploadArea.style.borderColor = '#dc3545';
+            uploadArea.style.display = 'block';
+            testContainer.style.display = 'none';
+        }
+    }
+
+    // Carga manual
+    fileInput.addEventListener('change', async function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        loader.style.display = 'block';
+        uploadArea.style.borderColor = '#ffc107';
+        errorAutomatico.classList.add('oculto');
+        const reader = new FileReader();
+        reader.onload = async function(ev) {
+            try {
+                await procesarArrayBuffer(ev.target.result);
+                loader.style.display = 'none';
+                uploadArea.style.borderColor = '#28a745';
+                alertCache.classList.remove('oculto');
+                iniciarTest();
+            } catch (err) {
+                alert('❌ ' + err.message);
+                loader.style.display = 'none';
+                uploadArea.style.borderColor = '#dc3545';
+            }
+        };
+        reader.readAsArrayBuffer(file);
+    });
+
+    // Inicio
+    window.onload = function() {
+        if (cargarDesdeCache()) {
+            alertCache.classList.remove('oculto');
+            uploadArea.style.display = 'none';
+            iniciarTest();
+        } else {
+            cargarPDFAutomatico();
+        }
+    };
+
+    // Exponer funciones globales
+    window.anterior = anterior;
+    window.siguiente = siguiente;
+    window.seleccionar = seleccionar;
+    window.borrarCacheYResetear = borrarCacheYResetear;
+    // Para que el botón manual llame al input file
+    document.querySelector('.manual-btn').addEventListener('click', function() {
+        fileInput.click();
+    });
+</script>
+</body>
+</html>
